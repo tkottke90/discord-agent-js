@@ -5,6 +5,7 @@ export interface WorkerConfig {
   workerId: string;
   redis: RedisConfig;
   llmClients: LLMClientMap;
+  statechart: string;
 }
 
 export type Job = {

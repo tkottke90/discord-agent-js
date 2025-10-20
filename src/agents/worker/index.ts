@@ -7,6 +7,7 @@ import { DigitalOceanAIClient, DOAIConfig } from '../llm-clients/digital-ocean.c
 import { LLMClientConfig } from '../types/client.js';
 import { createRedisInstance, RedisClient } from '../../redis.js';
 import { getWorkerJob, getWorkerStatus, setWorkerJob, setWorkerStatus } from './utilities.js';
+import { StateChart,  } from '@tkottke90/statecharts';
 
 /**
  * Class containing all the logic for a worker. This way we can
@@ -16,6 +17,8 @@ class Worker {
   readonly id: string;
   status: STATE = STATE.INITIALIZING;
 
+  readonly statechart: StateChart;
+
   llmClients: Map<string, OllamaClient | DigitalOceanAIClient> = new Map();
   redisClient!: RedisClient;
 
@@ -24,6 +27,8 @@ class Worker {
     private readonly logger: Logger,
   ) {
     this.id = config.workerId;
+
+    this.statechart = StateChart.fromXML(config.statechart);
   }
 
   async initialize() {

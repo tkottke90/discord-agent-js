@@ -7,7 +7,6 @@ import { Logger } from './utils/logging.js';
 import ConfigurationFile from 'config';
 import * as Agents from './agents/index.js';
 import * as redis from './redis.js';
-import { Sandbox } from './sandbox.js';
 
 async function shutdown() {
   Agents.getPool().shutdown();
@@ -16,9 +15,6 @@ async function shutdown() {
 export default async function createApp(
   callback?: (app: express.Application, options: ServerConfig) => void,
 ) {
-  await Sandbox();
-
-
   const logger = new Logger('Server');
 
   // Initialize Redis Cache

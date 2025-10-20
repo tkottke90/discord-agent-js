@@ -6,6 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "rm -rf dist && tsc",
+    "build:docker": "npm run build && docker build -t @tkottke90/discord-agent:latest .",
     "dev": "nodemon",
     "setup": "docker-compose up -f docker-compose.dev.yaml -d",
     "start": "node dist/index.js",
@@ -42,6 +43,7 @@
     "typescript-eslint": "^8.41.0"
   },
   "dependencies": {
+    "@tkottke90/statecharts": "^1.0.0",
     "config": "^4.1.1",
     "discord.js": "^14.22.1",
     "express": "^5.1.0",
