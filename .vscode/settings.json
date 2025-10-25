@@ -1,4 +1,5 @@
 {
+  "[xml]": {},
   "cSpell.words": [
     "datamodel",
     "Ollama",
@@ -8,7 +9,25 @@
     "STATECHART",
     "statecharts"
   ],
-  "[xml]": {
-    
-  }
+  "default": {
+    "cSpell.words": [
+      "datamodel",
+      "Ollama",
+      "onentry",
+      "scxml",
+      "SCXML",
+      "STATECHART",
+      "statecharts"
+    ],
+    "[xml]": {}
+  },
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "config/*.json",
+        "!config/schema.json"
+      ],
+      "url": "./config/schema.json"
+    }
+  ]
 }

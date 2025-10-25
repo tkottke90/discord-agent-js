@@ -6,6 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "rm -rf dist && tsc",
+    "build:config": "tsx bin/generate-schema.ts",
     "build:docker": "npm run build && docker build -t @tkottke90/discord-agent:latest .",
     "dev": "tsx watch src/index.ts",
     "setup": "docker-compose up -f docker-compose.dev.yaml -d",

@@ -51,6 +51,7 @@
   "exclude": [
     "eslint.config.mts",
     "jest.config.mjs",
-    "dist/**/*"
+    "dist/**/*",
+    "bin/**/*"
   ]
 }
