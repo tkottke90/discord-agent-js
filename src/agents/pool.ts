@@ -1,13 +1,14 @@
-import crypto from 'node:crypto';
-import { Worker } from 'node:worker_threads';
-import { STATE, WorkerResponse } from './types/worker.js';
-import { Logger } from '../utils/logging.js';
-import { CreateJob, WorkerConfig } from './types/pool.js';
 import ConfigurationFile from 'config';
-import { RedisConfig, LLMClientMap, WorkerPoolConfig } from '../interfaces/config.js';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { LLMClientMap, RedisConfig, WorkerPoolConfig } from '../interfaces/config.js';
 import * as redis from '../redis.js';
-import { getActiveWorkers, getAllWorkers, getWorkerStatus } from './worker/utilities.js';
+import { Logger } from '../utils/logging.js';
 import { Job } from './job.js';
+import { CreateJob, WorkerConfig } from './types/pool.js';
+import { STATE, WorkerResponse } from './types/worker.js';
+import { getActiveWorkers, getAllWorkers, getWorkerStatus } from './worker/utilities.js';
 
 export class WorkerPool {
   private workers: Map<string, Worker>;
@@ -25,9 +26,17 @@ export class WorkerPool {
       workerId,
       redis: ConfigurationFile.get<RedisConfig>('cache'),
       llmClients: ConfigurationFile.get<LLMClientMap>('llmClients'),
+      statechart: ''
     };
 
-    const worker = new Worker('./src/agents/worker/index.js', { workerData: JSON.stringify(workerConfig) });
+    const workerPath = path.resolve('./src/agents/worker/index.ts');
+    const worker = new Worker(
+      `import('tsx/esm/api').then(({ register }) => { register(); import('${workerPath}') })`,
+      {
+        workerData: JSON.stringify(workerConfig),
+        eval: true
+      }
+    );
 
     // Listen for responses
     worker.on('message', async (message: WorkerResponse) => {

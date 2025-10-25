@@ -17,7 +17,7 @@ class Worker {
   readonly id: string;
   status: STATE = STATE.INITIALIZING;
 
-  readonly statechart: StateChart;
+  readonly statechart?: StateChart;
 
   llmClients: Map<string, OllamaClient | DigitalOceanAIClient> = new Map();
   redisClient!: RedisClient;
@@ -28,7 +28,10 @@ class Worker {
   ) {
     this.id = config.workerId;
 
-    this.statechart = StateChart.fromXML(config.statechart);
+
+    if (config.statechart) {
+      this.statechart = StateChart.fromXML(config.statechart);
+    }
   }
 
   async initialize() {
@@ -173,6 +176,7 @@ if (!isMainThread) {
   console.log('External Thread');
 }
 
-process.on('uncaughtException', () => {
+process.on('uncaughtException', (err) => {
+  console.error(err);
   parentPort?.postMessage('I am broken')
 })

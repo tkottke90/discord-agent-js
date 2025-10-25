@@ -7,13 +7,14 @@ export interface WorkerConfig {
   engine: string;
   baseUrl: string;
   auth?: string;
+  statechart: string;
 }
 
 export enum STATE {
-  INITIALIZING,
-  IDLE,
-  BUSY,
-  TERMINATING,
+  INITIALIZING = 'initializing',
+  IDLE = 'idle',
+  BUSY = 'busy',
+  TERMINATING = 'terminating',
 }
 
 export enum RESPONSE_TYPE {

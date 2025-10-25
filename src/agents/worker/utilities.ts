@@ -42,7 +42,7 @@ export async function getWorkerStatus(
   }
   
   
-  return redisClient.get(workerStatusKey).then(status => Number(status) || STATE.IDLE);
+  return redisClient.get(workerStatusKey).then(status => status as STATE || STATE.IDLE);
 }
 
 export function setWorkerJob(
@@ -56,7 +56,7 @@ export function setWorkerJob(
 
 export function setWorkerStatus(
   workerId: string,
-  status: number,
+  status: STATE,
   redisClient: RedisClient,
 ) {
   const workerStatusKey = `worker:${workerId}:status`;
