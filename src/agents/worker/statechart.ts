@@ -15,18 +15,20 @@ export function StateChartMixin<TBase extends AgentConstructor>(Base: TBase) {
 
       // Registers the setup for this mixin
       this.initializationRegistry.push(() => {
+        const logger = this.logger.createChildLogger('StateChart')
+
         const filePath = path.resolve(
           this.agentConfig.statechart.replace('file://', '')
         )
 
         try {
-          this.logger.debug('[Module: Statecharts] Loading Statechart from: ' + filePath);
+          logger.debug('[Module: Statecharts] Loading Statechart from: ' + filePath);
 
           this.statechart = StateChart.fromXML(
             fs.readFileSync(filePath, 'utf8')
           );
         } catch (error) {
-          this.logger.error('[Module: Statecharts] Failed to load file from statechart')
+          logger.error('[Module: Statecharts] Failed to load file from statechart')
 
           throw error;
         }

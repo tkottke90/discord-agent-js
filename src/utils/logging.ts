@@ -5,6 +5,10 @@ export class Logger extends Console {
     super(process.stdout, process.stderr, false);
   }
 
+  createChildLogger(childName: string) {
+    return new Logger(`${this.name}.${childName}`)
+  }
+
   info(message?: unknown, ...optionalParams: unknown[]) {
     this.call('info', message, ...optionalParams);
   }
