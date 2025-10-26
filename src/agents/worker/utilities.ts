@@ -7,8 +7,24 @@
 import { RedisClient } from '../../redis.js';
 import { STATE } from '../types/worker.js';
 
-export function getAllWorkers(redisClient: RedisClient) {
-  return redisClient.keys('worker:*:status');
+type WorkerStatusKey = `worker:${string}:status`;
+
+export async function purgeWorker(redisClient: RedisClient, workerId: string) {
+  const keys = await redisClient.keys(`worker:${workerId}:*`);
+
+  const result = await Promise.all(
+    keys.map(key => {
+      return redisClient.del(key)
+    })
+  );
+
+  return result.reduce((output, item) => output + item, 0);
+}
+
+export async function getAllWorkers(redisClient: RedisClient) {
+  const workerStatusKeys = await redisClient.keys('worker:*:name') as WorkerStatusKey[];
+
+  return workerStatusKeys.map(key => key.split(':')[1] as string);
 }
 
 /**
@@ -44,6 +60,22 @@ export async function getWorkerStatus(
   
   return redisClient.get(workerStatusKey).then(status => status as STATE || STATE.IDLE);
 }
+
+export async function getWorkerName(redisClient: RedisClient, id: string) {
+  const workerNameKey = `worker:${id}:name`;
+
+  const keyExists = (await redisClient.keys(workerNameKey)).length > 0;
+
+  if (!keyExists) {
+    await redisClient.set(workerNameKey, '');
+    return '';
+  }
+  
+  
+  return redisClient.get(workerNameKey);
+}
+
+
 
 export function setWorkerJob(
   workerId: string,

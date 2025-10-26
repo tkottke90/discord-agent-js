@@ -7,15 +7,15 @@ let client: ReturnType<typeof createRedisInstance>;
 const logger = new Logger('Redis');
 
 export function createRedisInstance(config: RedisConfig, log: Logger) {
-  const domain = config.location.startsWith('redis://')
-    ? config.location.split('://')[1]
-    : config.location;
+  const domain = config.url.startsWith('redis://')
+    ? config.url.split('://')[1]
+    : config.url;
   
   const url = [
     'redis://',
-    config.username ?? '',
+    config.username || '',
     config.username ? ':' : '',
-    config.password ?? '',
+    config.password || '',
     domain
   ].join('')
 

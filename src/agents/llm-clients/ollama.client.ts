@@ -2,7 +2,6 @@ import z from 'zod';
 import { Logger } from '../../utils/logging.js';
 import {
   LLMClient,
-  LLMClientConfigSchema,
   StandardChatRequest,
   StandardChatResponse,
   StandardGenerateRequest,
@@ -11,6 +10,7 @@ import {
   StandardEmbedResponse,
 } from '../types/client.js';
 import * as OllamaTypes from '../types/ollama.js';
+import { LLMClientConfigSchema } from '../../interfaces/config.js';
 
 export const OllamaConfigSchema = LLMClientConfigSchema.clone();
 

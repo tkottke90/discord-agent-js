@@ -30,17 +30,27 @@ export class Logger extends Console {
     message: unknown,
     ...optionalParams: unknown[]
   ) {
-    const logWithLabel = this.addTag(this.name, message);
-    const logWithLevel = this.addTag(
+    let output = message;
+
+    // Prepends the logger name
+    output = this.addTag(this.name, message);
+
+    // Prepends the thread tag if one is set
+    output = this.getThreadTag(output);
+    
+    // Prepends the method
+    output = this.addTag(
       `${method.toUpperCase()}     `.slice(0, 5),
-      logWithLabel,
-    );
-    const logWithTimestamp = this.addTag(
-      new Date().toISOString(),
-      logWithLevel,
+      output,
     );
 
-    super[method](logWithTimestamp, ...optionalParams);
+    // Prepends the timestamp tag
+    output = this.addTag(
+      new Date().toISOString(),
+      output,
+    );
+
+    super[method](output, ...optionalParams);
   }
 
   private addTag(name: string, message: unknown) {
@@ -48,5 +58,14 @@ export class Logger extends Console {
       return `[${name}] ${message}`;
     }
     return message;
+  }
+
+  private getThreadTag(message: unknown) {
+    if ('threadTag' in global) {
+      const tag = `${global.threadTag}`;
+      return this.addTag(tag, message);
+    }
+
+    return this.addTag('Main', message);
   }
 }

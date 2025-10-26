@@ -8,6 +8,27 @@ import { LLMClientConfig } from '../types/client.js';
 import { createRedisInstance, RedisClient } from '../../redis.js';
 import { getWorkerJob, getWorkerStatus, setWorkerJob, setWorkerStatus } from './utilities.js';
 import { StateChart,  } from '@tkottke90/statecharts';
+import { StateChartMixin } from './statechart.js';
+import { AgentArgs, BaseAgent } from './base.js';
+import { LlmMixin } from './llm.js';
+import { RedisMixin } from './redis.js';
+
+class Agent extends LlmMixin(RedisMixin(StateChartMixin(BaseAgent))) {
+
+  public async initialize(): Promise<void> {
+    // Load all the modules
+    await super.initialize();
+
+    // Record the statechart file in redis
+    await this.setWorkerVariable('name', this.agentConfig.name);
+    await this.setWorkerVariable('statechart', this.agentConfig.statechart);
+  }
+
+  onMessage() {
+
+  }
+
+}
 
 /**
  * Class containing all the logic for a worker. This way we can
@@ -155,17 +176,26 @@ class Worker {
 }
 
 async function main() {
-  const workerConfig = JSON.parse(workerData) as WorkerConfig;
-  const workerName = `Worker-${workerConfig.workerId}`;
+  const workerConfig = JSON.parse(workerData) as AgentArgs;
 
-  const logger = new Logger(workerName);
+  const logger = new Logger('Worker');
 
-  const worker = new Worker(workerConfig, logger);
+  // Setup the global thread tag so other modules can use it
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (global as any).threadTag = workerConfig.id;
+
+  const worker = new Agent(
+    workerConfig.id,
+    workerConfig.config,
+    workerConfig.redisConfig,
+    workerConfig.llmClientsConfig,
+    logger
+  )
   await worker.initialize();
 
   parentPort?.on('message', worker.onMessage.bind(worker));
 
-  logger.debug(`Worker started - ${workerName}`);
+  logger.debug(`Worker started - Worker-${workerConfig.id}`);
 
   parentPort?.postMessage({ action: 'response:ready' });
 }
@@ -173,7 +203,7 @@ async function main() {
 if (!isMainThread) {
   main();
 } else {
-  console.log('External Thread');
+  console.warn('This should run in a worker thread');
 }
 
 process.on('uncaughtException', (err) => {

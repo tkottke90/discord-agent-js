@@ -8,8 +8,7 @@ import { prettyZodErrors } from '../utils/zod-errors.js';
 import { checkBotPermissions, generateInviteUrl } from './permissions.js';
 import * as redis from '../redis.js';
 import { DiscordConfigSchema } from '../interfaces/config.js';
-
-const DISCORD_CHANNEL = 'discord';
+import { DISCORD_PUB_SUB_CHANNEL } from '../constants.js';
 
 const intents = [
   GatewayIntentBits.DirectMessages,
@@ -24,8 +23,8 @@ const intents = [
 async function setupInternalListener(client: Client, logger: Logger) {
   const redisClient = await redis.clone();
 
-  logger.debug('Subscribing to Redis channel: ' + DISCORD_CHANNEL);
-  redisClient.subscribe(DISCORD_CHANNEL, (message: string) => {
+  logger.debug('Subscribing to Redis channel: ' + DISCORD_PUB_SUB_CHANNEL);
+  redisClient.subscribe(DISCORD_PUB_SUB_CHANNEL, (message: string) => {
     const data = JSON.parse(message) as DiscordEvents;
 
     switch (data.type) {

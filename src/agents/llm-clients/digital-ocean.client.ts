@@ -2,7 +2,6 @@ import z from 'zod';
 import { Logger } from '../../utils/logging.js';
 import {
   LLMClient,
-  LLMClientConfigSchema,
   StandardChatRequest,
   StandardChatResponse,
   StandardGenerateRequest,
@@ -10,6 +9,7 @@ import {
   StandardMessage,
 } from '../types/client.js';
 import * as DOAITypes from '../types/digital-ocean-ai.js';
+import { LLMClientConfigSchema } from '../../interfaces/config.js';
 
 export const DOAIConfigSchema = LLMClientConfigSchema.extend({});
 
@@ -33,7 +33,7 @@ export class DigitalOceanAIClient extends LLMClient<
     super(new Logger('DigitalOceanAIClient'), DOAIConfigSchema, config);
 
     this.baseUrl = this.config.baseUrl;
-    this.timeout = this.config.timeout;
+    this.timeout = this.config.timeout ?? -1;
     this.headers = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${this.config.auth!.bearer}`,

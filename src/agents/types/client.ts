@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Logger } from '../../utils/logging.js';
 import { JSONSchema, ToolCall } from './chat.js';
 import { prettyZodErrors } from '../../utils/zod-errors.js';
+import { LLMClientConfigSchema } from '../../interfaces/config.js';
 
 export interface StandardUsage {
   usage: {
@@ -65,22 +66,6 @@ export interface StandardEmbedResponse extends StandardUsage {
   // Core response - array of embedding vectors
   embeddings: number[][];
 }
-
-export const LLMClientConfigSchema = z.object({
-  engine: z.string().min(1),
-  baseUrl: z.string().min(1),
-  timeout: z.number().positive().int().default(30000),
-  headers: z.record(z.string(), z.string()).optional(),
-  auth: z
-    .object({
-      // Adds an HTTP Basic Auth
-      basic: z.string().min(1).optional(),
-
-      // Adds an HTTP Bearer Token
-      bearer: z.string().min(1).optional(),
-    })
-    .optional(),
-});
 
 export type LLMClientConfig = z.infer<typeof LLMClientConfigSchema>;
 

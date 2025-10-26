@@ -1,14 +1,16 @@
 import ConfigurationFile from 'config';
-import crypto from 'node:crypto';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { LLMClientMap, RedisConfig, WorkerPoolConfig } from '../interfaces/config.js';
+import { AgentConfig, FullConfig } from '../interfaces/config.js';
 import * as redis from '../redis.js';
 import { Logger } from '../utils/logging.js';
 import { Job } from './job.js';
-import { CreateJob, WorkerConfig } from './types/pool.js';
+import { CreateJob } from './types/pool.js';
 import { STATE, WorkerResponse } from './types/worker.js';
-import { getActiveWorkers, getAllWorkers, getWorkerStatus } from './worker/utilities.js';
+import { AgentArgs, AgentArgsSchema, AgentCreateArgs } from './worker/base.js';
+import { getActiveWorkers, getAllWorkers, getWorkerName, getWorkerStatus, purgeWorker } from './worker/utilities.js';
+
+type SharedWorkerConfig = Omit<AgentArgs, 'id' | 'config'>
 
 export class WorkerPool {
   private workers: Map<string, Worker>;
@@ -19,21 +21,16 @@ export class WorkerPool {
     this.workers = new Map();
   }
 
-  public addWorker(workerId: string = crypto.randomUUID()) {
-    this.logger.debug(`Adding Worker ${workerId}`);
-
-    const workerConfig: WorkerConfig = {
-      workerId,
-      redis: ConfigurationFile.get<RedisConfig>('cache'),
-      llmClients: ConfigurationFile.get<LLMClientMap>('llmClients'),
-      statechart: ''
-    };
+  public addWorker(workerConfig: AgentCreateArgs) {
+    const parsedConfig = AgentArgsSchema.parse(workerConfig);
+    
+    this.logger.debug(`${workerConfig.id ? 'Restoring Worker' : 'Adding New'} Worker [${parsedConfig.id}]`);
 
     const workerPath = path.resolve('./src/agents/worker/index.ts');
     const worker = new Worker(
       `import('tsx/esm/api').then(({ register }) => { register(); import('${workerPath}') })`,
       {
-        workerData: JSON.stringify(workerConfig),
+        workerData: JSON.stringify(parsedConfig),
         eval: true
       }
     );
@@ -77,7 +74,7 @@ export class WorkerPool {
       this.logger.debug(`Worker Response: ${JSON.stringify(message)}`);
     });
 
-    this.workers.set(workerId, worker);
+    this.workers.set(parsedConfig.id, worker);
   }
 
   public async addJob(jobDetails: CreateJob) {
@@ -134,7 +131,9 @@ export class WorkerPool {
     return this.workers.get(workerId);
   }
 
-  public removeWorker(workerId: string) {
+  public async removeWorker(workerId: string) {
+    this.logger.info(`Purging Worker [WorkerId: ${workerId}]`)
+    await purgeWorker(redis.getClient(), workerId)
     this.workers.delete(workerId);
   }
 
@@ -153,18 +152,60 @@ export class WorkerPool {
   public async initialize() {
     this.logger.debug('Initializing Worker Pool...');
 
+    // Create part of the config that is shared across all agents
+    const sharedConfig: SharedWorkerConfig = {
+      redisConfig: {
+        ...ConfigurationFile.get<FullConfig['cache']>('cache')
+      },
+      llmClientsConfig: {
+        ...ConfigurationFile.get<FullConfig['llmClients']>('llmClients')
+      }
+    };
+
+    // Get agent configs.  We copy it into a new array because the `config` module
+    // freezes configuration so it cannot be mutated
+    const agents = [ ...ConfigurationFile.get<FullConfig['agents']>('agents') ]
+
     // Load Existing Workers from Redis by finding all keys that match worker:*:status
     const records = await getAllWorkers(redis.getClient());
 
-    for (const record of records) {
-      const workerId = record.split(':')[1];
-      this.addWorker(workerId);
+    // For each existing worker, create a worker in the pool
+    for (const workerId of records) {
+      // Check if the worker has a name we can link to an Agent
+      const workerName = await getWorkerName(redis.getClient(), workerId);
+      if (!workerName) {
+        this.logger.warn(`Unable to setup worker ${workerId} - Worker not configured with a name so we cannot match to an agent config`)
+        await this.removeWorker(workerId);
+        continue;
+      }
+
+      // Find the agent with the same name or handle missing
+      const agentConfigIndex = agents.findIndex(config => config.name === workerName);
+      if (agentConfigIndex === -1) {
+        this.logger.warn(`Unable to setup worker ${workerId} - No agent config matching ${workerName}`)
+        await this.removeWorker(workerId);
+        continue;
+      }
+
+      // Remove the config from the list so that we do not create a duplicate
+      // down below when creating new workers
+      const [ agentConfig ] = agents.splice(agentConfigIndex, 1);
+
+      this.addWorker({
+        ...sharedConfig,
+        id: workerId,
+
+        // We know this is set because `agentConfigIndex` is not -1
+        config: agentConfig as AgentConfig 
+      });
     }
 
-    const poolConfig = ConfigurationFile.get<WorkerPoolConfig>('workers');
-
-    for (let i = this.getWorkerCount(); i < poolConfig.min; i++) {
-      this.addWorker();
+    // For remaining agents, create a new worker
+    for (const agentConfig of agents) {
+      this.addWorker({
+        ...sharedConfig,
+        config: agentConfig
+      });
     }
 
     this.logger.debug('Worker Pool Initialized');
