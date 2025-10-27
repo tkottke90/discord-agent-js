@@ -20,13 +20,29 @@ export function RedisMixin<TBase extends AgentConstructor>(Base: TBase) {
       });
     }
 
+    /**
+     * Utility function for fetching a specific Agent/Worker information
+     * by automatically appending the correct prefixes
+     * @param key 
+     * @returns 
+     */
+    getWorkerVariable(key: string) {
+      const workerKey = `worker:${this.id}:${key}`;
+
+      return this.redisClient.get(workerKey)
+    }
+
+    /**
+     * Utility function for setting a specific Agent/Worker information
+     * by automatically appending the correct prefixes
+     * @param key The name of the property to be stored
+     * @param value The value to be stored with that property
+     */
     setWorkerVariable(key: string, value: string) {
       const workerKey = `worker:${this.id}:${key}`;
 
       this.redisClient.set(workerKey, value)
     }
-
-    
 
   }
 }

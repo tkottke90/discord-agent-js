@@ -24,7 +24,7 @@ export class WorkerPool {
   public addWorker(workerConfig: AgentCreateArgs) {
     const parsedConfig = AgentArgsSchema.parse(workerConfig);
     
-    this.logger.debug(`${workerConfig.id ? 'Restoring Worker' : 'Adding New'} Worker [${parsedConfig.id}]`);
+    this.logger.debug(`${workerConfig.id ? 'Restoring' : 'Adding New'} Worker [${parsedConfig.id}]`);
 
     const workerPath = path.resolve('./src/agents/worker/index.ts');
     const worker = new Worker(

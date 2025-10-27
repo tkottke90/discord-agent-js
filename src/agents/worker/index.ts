@@ -13,20 +13,90 @@ import { AgentArgs, BaseAgent } from './base.js';
 import { LlmMixin } from './llm.js';
 import { RedisMixin } from './redis.js';
 
+const AGENT_NAME = 'name';
+const AGENT_STATECHART_FILE = 'statechart'
+const AGENT_STATECHART_VERSION = 'statechart_version'
+const AGENT_STATECHART_SNAPSHOT = 'statechart_snapshot';
+
 class Agent extends LlmMixin(RedisMixin(StateChartMixin(BaseAgent))) {
+
+  async handleBuildContext() {}
+  
+  async handleCallLLM(): Promise<void> {
+    try {
+      const llmClient = this.llmClients.get('default');
+      const response = await llmClient.chat({
+        messages: this.statechart.data.messageHistory,
+        temperature: 0.7,
+        max_tokens: 500,
+        model: ''
+      });
+      
+      this.statechart.data.llmResponse = response;
+      this.statechart.addEvent({
+        name: 'llm_response_received',
+        type: 'external',
+        invokeid: '',
+        origin: '',
+        origintype: '',
+        sendid: '',
+        data: {
+          message: response.content
+        }
+      });
+    } catch (error) {
+      this.statechart.data.llmError = error.message;
+      this.statechart.send({ type: 'llm_error' });
+    }
+  }
+
+  async handleFinalize() {}
+  async handleIntake() {}
+  async handleObserve() {}
+  async handleRespond() {}
+  async handleRouter() {}
+
 
   public async initialize(): Promise<void> {
     // Load all the modules
     await super.initialize();
 
     // Record the statechart file in redis
-    await this.setWorkerVariable('name', this.agentConfig.name);
-    await this.setWorkerVariable('statechart', this.agentConfig.statechart);
+    await this.setWorkerVariable(AGENT_NAME, this.agentConfig.name);
+    await this.setWorkerVariable(AGENT_STATECHART_FILE, this.agentConfig.statechart);
+    await this.setWorkerVariable(AGENT_STATECHART_VERSION, '1.0.0')
+
+    // TODO[Future] - Monitor for a statechart version upgrade
+
+    // Check of existing state snapshot
+    const snapshot = (await this.getWorkerVariable(AGENT_STATECHART_SNAPSHOT)) ?? ''
+
+    if (snapshot) {
+      // Reload the statechart
+      this.loadStatechart({
+        persistence: snapshot
+      });
+
+      const state = this.statechart.toJSON().state; 
+      await this.statechart.macrostep(state)
+    } else {
+      // Initialize the statechart
+      await this.statechart.execute({
+        data: {}
+      })  
+    }
+    
+    await this.setWorkerVariable(AGENT_STATECHART_SNAPSHOT, JSON.stringify(this.statechart))
+    this.logger.info('State Chart Initialized')
   }
+
+
 
   onMessage() {
 
   }
+
+
 
 }
 
